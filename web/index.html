@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>东营市融媒体中心广播电视发射台 · 调频广播监测系统</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1 class="station">东营市融媒体中心广播电视发射台</h1>
+  <div class="barsub">
+    <div class="clock">
+      <b id="sys-date">----</b>
+      <b id="sys-clock">--:--:--</b>
+    </div>
+    <div class="logo">FM</div>
+    <div class="sysinfo">
+    <div class="kv"><span>在线通道</span><b id="sys-online">--</b></div>
+    <div class="kv"><span>报警</span><b id="sys-alarm">--</b></div>
+    <div class="kv"><span>采样率</span><b id="sys-fs">--</b></div>
+    <div class="kv"><span>状态</span><b id="sys-link" class="link">连接中</b></div>
+    <div class="kv"><span>报警时段</span><b id="sys-awin">全天</b></div>
+    <div class="kv"><button id="btn-siren" class="toolbtn on">铃声 开</button></div>
+    <div class="kv"><button id="btn-set" class="toolbtn">系统设置</button></div>
+    <div class="kv"><button id="btn-rec" class="toolbtn">录音管理</button></div>
+    <div class="kv"><button id="btn-logs" class="toolbtn">日志管理</button></div>
+    </div>
+  </div>
+</header>
+
+<main class="board">
+  <div id="list"></div>
+</main>
+
+<footer class="footbar">
+  <div class="legend">
+    <span><i class="dot ok"></i>正常</span>
+    <span><i class="dot warn"></i>预警</span>
+    <span><i class="dot alarm"></i>报警</span>
+    <span><i class="dot offline"></i>离线</span>
+    <span id="siren-hint" class="hint">点击页面任意处启用声音报警</span>
+  </div>
+  <div class="legend">
+    <span>场强竖条：30–90 dBμV/m，红线为门限</span>
+    <span>音量表：绿 &lt;−18 dBFS，黄 −18~−6，红 &gt;−6（0 dBFS = 75 kHz 频偏）</span>
+    <span><a href="/api/export.csv?minutes=60">导出全部通道 CSV</a></span>
+  </div>
+</footer>
+
+<!-- 单通道详情：历史趋势 -->
+<div id="detail" class="overlay hidden">
+  <div class="panel">
+    <div class="phead">
+      <div class="ptitle">
+        <h2 id="d-title">—</h2>
+        <div class="dim" id="d-sub">—</div>
+      </div>
+      <div class="ranges">
+        <button data-min="30">30 分钟</button>
+        <button data-min="180" class="on">3 小时</button>
+        <button data-min="1440">24 小时</button>
+      </div>
+      <button class="ghost" id="d-close">关闭</button>
+    </div>
+    <div class="chips" id="d-chips"></div>
+    <div class="charts" id="d-charts"></div>
+    <div class="pfoot">
+      <button id="d-listen">监听此路</button>
+      <button id="d-rec">录音</button>
+      <button id="d-recs">此路录音</button>
+      <button id="d-logs">此路日志</button>
+      <span class="dim" id="d-stat"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 录音文件管理 -->
+<div id="recs" class="overlay hidden">
+  <div class="panel wide">
+    <div class="phead">
+      <div class="ptitle">
+        <h2>录音文件管理</h2>
+        <div class="dim" id="r-sub">录音目录：recordings/</div>
+      </div>
+      <button class="ghost" id="r-refresh">刷新</button>
+      <button class="ghost" id="r-close">关闭</button>
+    </div>
+    <div id="rbody"></div>
+    <div class="pfoot">
+      <span class="dim">录音为 ffmpeg 实时编码：默认 MP3 192 kbps（可在 config.yaml 改为 ac3 或 wav）；边录边可播放，单次最长 120 分钟</span>
+    </div>
+  </div>
+</div>
+
+<!-- 日志管理 -->
+<div id="logs" class="overlay hidden">
+  <div class="panel wide">
+    <div class="phead">
+      <div class="ptitle">
+        <h2>通道日志管理</h2>
+        <div class="dim" id="l-sub">日志目录：logs/</div>
+      </div>
+      <button class="ghost" id="l-refresh">刷新</button>
+      <button class="ghost" id="l-close">关闭</button>
+    </div>
+    <div class="logtable">
+      <div class="logrow head">
+        <div>通道</div><div>文件名</div><div>大小</div><div>更新时间</div><div>操作</div>
+      </div>
+      <div id="logbody"></div>
+    </div>
+    <div class="pfoot">
+      <span class="dim">每小时每路约 3600 行；指标日志 *_metrics.csv，状态变化日志 *_events.csv</span>
+    </div>
+  </div>
+</div>
+
+<!-- 系统设置：全局参数 + 分频道参数 -->
+<div id="settings" class="overlay hidden">
+  <div class="panel wide">
+    <div class="phead">
+      <div class="ptitle">
+        <h2>系统设置</h2>
+        <div class="dim" id="s-sub">全局参数与各频道参数 · 保存后立即生效并写回 config.yaml</div>
+      </div>
+      <button class="ghost" id="s-close">关闭</button>
+    </div>
+    <div class="settabs">
+      <button data-tab="global" class="on">全局设置</button>
+      <button data-tab="channels">分频道设置</button>
+    </div>
+    <div id="s-global" class="setpane"></div>
+    <div id="s-channels" class="setpane hidden"></div>
+    <div class="pfoot">
+      <button id="s-save" class="solid">保存并应用</button>
+      <button class="ghost" id="s-reload">撤销修改</button>
+      <span class="dim" id="s-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 断播报警菜单 -->
+<div id="alarm" class="overlay hidden">
+  <div class="panel alarmpanel">
+    <div class="phead">
+      <div class="ptitle">
+        <h2 class="alarmtitle">断播报警</h2>
+        <div class="dim" id="a-sub">—</div>
+      </div>
+      <button id="a-mute" class="danger solid">确认并静音</button>
+      <button class="ghost" id="a-close">关闭窗口</button>
+    </div>
+    <div id="a-list"></div>
+    <div class="pfoot">
+      <span class="dim">判据：静音 / 沙沙声 / 场强低于 30 dBμV/m，持续 15 秒以上触发；恢复后自动解除</span>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

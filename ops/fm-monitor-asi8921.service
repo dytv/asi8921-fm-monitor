@@ -1,0 +1,27 @@
+[Unit]
+Description=基于 Linux 系统的调频广播监测系统（AudioScience ASI8921 四路调谐卡）
+Documentation=file:///home/dytv/fm-monitor/README.md
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dytv
+Group=dytv
+SupplementaryGroups=audio
+WorkingDirectory=/home/dytv/fm-monitor
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# HPI 库只探测 /dev/asihpi 与 hwC0D0..hwC4D0；本卡固定为 8 号声卡，需显式指定 hwdep 节点
+Environment=LIBHPI_DEV=/dev/snd/hwC8D0
+ExecStartPre=/sbin/modprobe snd-asihpi
+ExecStart=/home/dytv/fm-monitor/.venv/bin/python run.py --config /home/dytv/fm-monitor/config.yaml --host 0.0.0.0 --port 8090
+Restart=always
+RestartSec=5
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=4
+LimitNOFILE=8192
+
+[Install]
+WantedBy=multi-user.target

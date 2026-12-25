@@ -1,0 +1,27 @@
+# 运行时产物 / 录音与日志（体积大、含台站音频，不入库）
+recordings/
+logs/
+*.log
+*.err
+*.mp3
+*.wav
+*.part.wav
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# 本地/私有配置（按需自行创建，仓库只保留示例）
+config.local.yaml
+.env
+*.pem
+*.key
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

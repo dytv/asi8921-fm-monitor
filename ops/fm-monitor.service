@@ -1,0 +1,32 @@
+[Unit]
+Description=FM Broadcast Monitoring System (multi USB RTL-SDR)
+Documentation=file:///opt/fm-monitor/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fmmon
+Group=fmmon
+WorkingDirectory=/opt/fm-monitor
+Environment=PYTHONUNBUFFERED=1
+Environment=FM_CONFIG=/opt/fm-monitor/config.yaml
+EnvironmentFile=-/etc/fm-monitor.env
+ExecStart=/opt/fm-monitor/.venv/bin/python run.py --host 0.0.0.0 --port 8080
+Restart=always
+RestartSec=5
+# 6 路 DSP 约占 2 个核；实时性不足时把 CPU 权重调高
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=4
+LimitNOFILE=8192
+
+# 最小权限加固（日志与录音目录需可写）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/fm-monitor/logs /opt/fm-monitor/recordings /opt/fm-monitor/metrics.db
+
+[Install]
+WantedBy=multi-user.target
