@@ -49,6 +49,61 @@ def _wav_header(channels: int, rate: int, bits: int) -> bytes:
             + b"data" + struct.pack("<I", 0))
 
 
+def recover_parts(rec_dir: str, fmt: str = "mp3", bitrate: str = "96k",
+                  min_age: float = 180.0) -> int:
+    """回收上次异常退出/服务重启遗留的 *.part.wav 分段。
+
+    转码为目标格式后删除临时 WAV；若 ffmpeg 不可用或转码失败，则把后缀
+    改成 .wav，使其进入录音列表并纳入保留期清理，避免磁盘无限堆积。
+    """
+    if not os.path.isdir(rec_dir):
+        return 0
+    codec, muxer, ext, _ = FORMATS.get(fmt, FORMATS["mp3"])
+    exe = _ffmpeg_bin()
+    now = time.time()
+    done = 0
+    for name in sorted(os.listdir(rec_dir)):
+        if not name.endswith(".part.wav"):
+            continue
+        p = os.path.join(rec_dir, name)
+        try:
+            age = now - os.path.getmtime(p)
+            size = os.path.getsize(p)
+        except OSError:
+            continue
+        if age < min_age:
+            continue
+        if size < 4096:                     # 只有 WAV 头的空分段，直接删
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+            continue
+        stem = p[:-len(".part.wav")]
+        out = stem + ext
+        ok = False
+        if exe and codec and not os.path.exists(out):
+            cmd = [exe, "-hide_banner", "-loglevel", "error", "-y", "-i", p,
+                   "-c:a", codec, "-b:a", bitrate, "-f", muxer, out]
+            try:
+                subprocess.run(cmd, check=True, capture_output=True, timeout=1800)
+                ok = os.path.exists(out) and os.path.getsize(out) > 1024
+            except Exception:
+                ok = False
+        try:
+            if ok:
+                os.remove(p)
+            else:
+                wav = stem + ".wav"
+                if os.path.exists(wav):
+                    wav = stem + ".recovered.wav"
+                os.replace(p, wav)
+            done += 1
+        except OSError:
+            pass
+    return done
+
+
 class Recorder:
     def __init__(self, stem: str, rate: int, channels: int = 1, max_seconds: float = 7200,
                  fmt: str = "mp3", bitrate: str = "192k"):

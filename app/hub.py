@@ -10,6 +10,7 @@ import threading
 import time
 
 from .channel import ChannelWorker
+from .recorder import recover_parts
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metrics (
@@ -112,6 +113,9 @@ class Hub:
             self._conn.commit()
         self._purge_old_logs()
         self._purge_old_records()
+        # 回收上次异常退出遗留的 .part.wav（后台转码，不阻塞启动）
+        threading.Thread(target=self._recover_parts, daemon=True,
+                         name="recover-parts").start()
         self._tick_window(force=True)     # 按录音时段决定是否立即开录
         for w in list(self.workers):
             w.start()
@@ -568,3 +572,25 @@ class Hub:
         for f in self.list_records():
             if f["mtime"] < limit:
                 self.delete_record(f["name"])
+        # 旧遗留分段（.part.wav）同样受保留期约束，避免占满磁盘
+        try:
+            for name in os.listdir(self.rec_dir):
+                if not name.endswith(".part.wav"):
+                    continue
+                p = os.path.join(self.rec_dir, name)
+                if os.path.isfile(p) and os.path.getmtime(p) < limit:
+                    os.remove(p)
+        except OSError:
+            pass
+
+    def _recover_parts(self):
+        """周期性回收遗留分段：正常关机/重启/异常退出都会留下 .part.wav。"""
+        while True:
+            try:
+                n = recover_parts(self.rec_dir, self.cfg.record_format,
+                                  self.cfg.record_bitrate, min_age=300.0)
+                if n:
+                    print(f"[record] 回收遗留分段 {n} 个", flush=True)
+            except Exception as e:
+                print(f"[record] 遗留分段回收失败: {e}", flush=True)
+            time.sleep(300)
