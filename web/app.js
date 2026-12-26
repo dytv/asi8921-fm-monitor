@@ -721,6 +721,13 @@ async function saveSettings() {
 }
 
 /* ---------------- 数据流 ---------------- */
+// 采集率显示：ASI8921 卡实际按 48 kHz 出 PCM，不是早期 SDR 的 MSPS
+function fmtCapture(sys) {
+  const r = (sys && (sys.capture_rate || sys.audio_rate)) || 0;
+  if (!r) return '--';
+  return r >= 1000 ? `${(r / 1000).toFixed(1)} kHz` : `${r} Hz`;
+}
+
 function apply(snap) {
   const sys = snap.system;
   SYS = sys;
@@ -728,7 +735,7 @@ function apply(snap) {
   const al = document.getElementById('sys-alarm');
   al.textContent = sys.alarm_count;
   al.classList.toggle('hot', sys.alarm_count > 0);
-  document.getElementById('sys-fs').textContent = (sys.sample_rate / 1e6).toFixed(3) + ' MSPS';
+  document.getElementById('sys-fs').textContent = fmtCapture(sys);
 
   // 报警生效时段：时段外只记录不提示
   const aw = sys.alarm_window || {};
@@ -781,7 +788,9 @@ async function boot() {
       `调频广播监测系统 · ${CFG.channels.length} 路 ASI8921 接收 · 场强 / 音量 实时监测`
       + (CFG.mock ? ' · 当前为模拟信号源' : '');
   }
-  document.getElementById('sys-fs').textContent = (CFG.sample_rate / 1e6).toFixed(3) + ' MSPS';
+  document.getElementById('sys-fs').textContent = fmtCapture(CFG ? {
+    capture_rate: CFG.capture_rate, audio_rate: CFG.audio_rate,
+  } : null);
   buildCharts();
 
   const tickClock = () => {
