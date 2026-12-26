@@ -40,12 +40,6 @@ function buildRow(c) {
         <div class="cap">dBFS</div>
       </div>
     </div>
-    <div class="kv">
-      <div><span>载噪比</span><b class="cnr">--</b></div>
-      <div><span>调制</span><b class="dev">--</b></div>
-      <div><span>载波偏移</span><b class="off">--</b></div>
-      <div><span>导频</span><b class="pil">--</b></div>
-    </div>
     <canvas class="spark" width="180" height="46"></canvas>
     <div class="msg">等待数据…</div>
     <div class="acts">
@@ -105,11 +99,6 @@ function updateRow(c) {
     const h = Math.max(0, Math.min(1, (c.field_dbuv - FIELD_LO) / (FIELD_HI - FIELD_LO)));
     q('.vbar.field .fill').style.height = (h * 100).toFixed(1) + '%';
     q('.fv').textContent = c.field_dbuv.toFixed(1);
-    q('.cnr').innerHTML = c.cnr_db === null ? '--' : `${c.cnr_db.toFixed(1)}<small>dB</small>`;
-    q('.dev').innerHTML = `${c.dev_pct.toFixed(0)}<small>%</small>`;
-    q('.off').innerHTML = `${c.offset_hz > 0 ? '+' : ''}${(c.offset_hz / 1000).toFixed(2)}<small>k</small>`;
-    q('.pil').innerHTML = (c.pilot_pct === null || c.pilot_pct === undefined) ? '--'
-      : `${c.pilot_pct.toFixed(1)}<small>%${c.stereo ? ' ▲' : ''}</small>`;
   }
   setLadder(el._cells, c.audio_dbfs, c.peak_dbfs);
   q('.vv').textContent = c.audio_dbfs.toFixed(1);
@@ -117,7 +106,7 @@ function updateRow(c) {
   const msg = q('.msg');
   msg.textContent = (c.alarms && c.alarms.length) ? c.alarms[0]
     : (c.warns && c.warns.length) ? c.warns[0]
-      : (c.online ? `导频 ${c.stereo ? '立体声' : '单声道'} · 指标在门限内` : (c.err || '接收机离线'));
+      : (c.online ? '指标在门限内' : (c.err || '接收机离线'));
   msg.className = 'msg ' + ((c.alarms && c.alarms.length) ? 'alarm'
     : (c.warns && c.warns.length) ? 'warn' : '');
 
@@ -187,9 +176,7 @@ function drawTrend(cv, data, opt) {
 /* ---------------- 详情：历史曲线 ---------------- */
 const CHARTS = [
   { key: 'field', title: '场强（dBμV/m）', color: '#39c9f2', ref: 'field_min', fixed: [30, 90] },
-  { key: 'cnr', title: '载噪比（dB）', color: '#a78bfa', ref: 'cnr_min', fixed: [0, 45] },
   { key: 'audio', title: '音频电平（dBFS，含峰值）', color: '#22c55e', second: 'peak', fixed: [-60, 0] },
-  { key: 'dev', title: '调制（%）', color: '#f59e0b', ref: 100, fixed: [0, 120] },
 ];
 
 function buildCharts() {
@@ -279,9 +266,8 @@ function renderChips() {
   const f = (v, u = '', d = 1) => (v === null || v === undefined) ? '--' : `${Number(v).toFixed(d)}${u}`;
   const chips = [
     ['场强', f(m.field_dbuv, ' dBμV/m')], ['音量 RMS', f(m.audio_dbfs, ' dBFS')],
-    ['峰值', f(m.peak_dbfs, ' dBFS')], ['载噪比', f(m.cnr_db, ' dB')],
-    ['调制', f(m.dev_pct, ' %', 0)], ['载波偏移', f(m.offset_hz === null ? null : m.offset_hz / 1000, ' kHz', 2)],
-    ['导频', f(m.pilot_pct, ' %')], ['状态', ({ ok: '正常', warn: '预警', alarm: '报警', offline: '离线' })[m.status] || '--'],
+    ['峰值', f(m.peak_dbfs, ' dBFS')],
+    ['状态', ({ ok: '正常', warn: '预警', alarm: '报警', offline: '离线' })[m.status] || '--'],
   ];
   box.innerHTML = chips.map(([k, v]) => `<div class="chip">${k}<b>${v}</b></div>`).join('');
 }
