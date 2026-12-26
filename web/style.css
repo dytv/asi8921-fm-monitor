@@ -232,3 +232,16 @@ button.solid:hover{background:#991b1b;color:#fff}
 .setch .sch .tag{font-size:11px;color:var(--dim)}
 .setch.off{opacity:.62}
 #s-msg.ok{color:var(--green)}#s-msg.err{color:#ff9c9c}
+
+/* ===== 窄屏适配（原样式只按电视/PC 宽屏设计，全文没有断点）=====
+   ［第1点］补媒体查询断点；
+   ［第2点］.col 原为 flex:1 1 0; min-width:138px，四列最小宽度之和约 590–620px，
+            手机视口（约 390px）放不下会横向溢出被裁 → 改为按行换行。 */
+@media (max-width:1180px){
+  #list{flex-wrap:wrap}
+  .col{flex:1 1 calc(50% - 5px);min-width:0}
+}
+@media (max-width:720px){
+  .col{flex:1 1 100%}
+  #list{padding:8px;gap:8px}
+}
